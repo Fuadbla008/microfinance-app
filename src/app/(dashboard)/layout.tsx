@@ -15,7 +15,7 @@ export default async function DashboardLayout({
       <Sidebar profile={profile} />
       <div className="flex-1 flex flex-col min-w-0">
         <Topbar profile={profile} />
-        <main className="flex-1 p-6">{children}</main>
+        <main className="flex-1 p-4 md:p-6">{children}</main>
       </div>
       <Toaster position="top-right" />
     </div>
