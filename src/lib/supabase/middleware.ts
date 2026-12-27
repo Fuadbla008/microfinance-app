@@ -13,7 +13,9 @@ export async function updateSession(request: NextRequest) {
           return request.cookies.getAll()
         },
         setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value))
+          cookiesToSet.forEach(({ name, value }) =>
+            request.cookies.set(name, value)
+          )
           supabaseResponse = NextResponse.next({ request })
           cookiesToSet.forEach(({ name, value, options }) =>
             supabaseResponse.cookies.set(name, value, options)
@@ -23,36 +25,73 @@ export async function updateSession(request: NextRequest) {
     }
   )
 
-  // session refresh
-  const { data: { user } } = await supabase.auth.getUser()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
 
-  // protect dashboard routes
   const path = request.nextUrl.pathname
-  const isAuthRoute = path.startsWith('/login') || path.startsWith('/signup')
-  const isDashboard = path.startsWith('/dashboard') || 
-                      path.startsWith('/deposits') ||
-                      path.startsWith('/loans') ||
-                      path.startsWith('/advances') ||
-                      path.startsWith('/expenses') ||
-                      path.startsWith('/profits') ||
-                      path.startsWith('/notices') ||
-                      path.startsWith('/members') ||
-                      path.startsWith('/approvals') ||
-                      path.startsWith('/settings') ||
-                      path.startsWith('/reports') ||
-                      path.startsWith('/history')
+  const isAuthRoute = path === '/login' || path === '/signup'
+  const isPendingRoute = path === '/pending'
+  const isApiRoute = path.startsWith('/api')
+  const isRootRoute = path === '/'
 
-  if (!user && isDashboard) {
+  // API routes bypass auth
+  if (isApiRoute) return supabaseResponse
+
+  // ---------- Not logged in ----------
+  if (!user) {
+    if (isAuthRoute || isPendingRoute || isRootRoute) {
+      return supabaseResponse
+    }
     const url = request.nextUrl.clone()
     url.pathname = '/login'
     return NextResponse.redirect(url)
   }
 
-  if (user && isAuthRoute) {
+  // ---------- Logged in — fetch profile ----------
+  const { data: profile, error: profileError } = await supabase
+    .from('profiles')
+    .select('status, role')
+    .eq('id', user.id)
+    .maybeSingle()
+
+  // LOG every request for debugging — REMOVE THIS LINE LATER
+  console.log(`[MW] ${path} | user=${user.email} | status=${profile?.status ?? 'NULL'} | err=${profileError?.message ?? '-'}`)
+
+  // No profile → redirect to login with reason (avoid loop)
+  if (!profile) {
+    if (isAuthRoute) return supabaseResponse
     const url = request.nextUrl.clone()
-    url.pathname = '/dashboard'
+    url.pathname = '/login'
+    url.searchParams.set('reason', 'no-profile')
     return NextResponse.redirect(url)
   }
 
-  return supabaseResponse
+  const status = profile.status
+
+  // Active → allow dashboard, redirect auth/pending → dashboard
+  if (status === 'active') {
+    if (isAuthRoute || isPendingRoute || isRootRoute) {
+      const url = request.nextUrl.clone()
+      url.pathname = '/dashboard'
+      return NextResponse.redirect(url)
+    }
+    return supabaseResponse
+  }
+
+  // Pending / rejected / exited → only /pending allowed
+  if (status === 'pending' || status === 'rejected' || status === 'exited') {
+    if (!isPendingRoute) {
+      const url = request.nextUrl.clone()
+      url.pathname = '/pending'
+      return NextResponse.redirect(url)
+    }
+    return supabaseResponse
+  }
+
+  // Fallback
+  if (isAuthRoute || isRootRoute) return supabaseResponse
+  const url = request.nextUrl.clone()
+  url.pathname = '/login'
+  return NextResponse.redirect(url)
 }
