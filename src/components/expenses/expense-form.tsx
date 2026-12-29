@@ -73,7 +73,7 @@ export function ExpenseForm() {
         <Label>Category</Label>
         <Select
           value={form.watch('category')}
-          onValueChange={(v) => form.setValue('category', v)}
+          onValueChange={(v) => form.setValue('category', v ?? '')}
         >
           <SelectTrigger>
             <SelectValue />

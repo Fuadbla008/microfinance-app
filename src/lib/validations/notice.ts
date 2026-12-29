@@ -8,7 +8,7 @@ export const createNoticeSchema = z.object({
   body: z.string().min(5, 'Body is required (min 5 chars)').max(5000),
   priority: z.enum(noticePriorities),
   expires_at: z.string().optional().nullable(),
-  send_sms: z.boolean().optional().default(false),
+  send_sms: z.boolean().optional(),
 })
 
 export const updateNoticeSchema = createNoticeSchema.extend({

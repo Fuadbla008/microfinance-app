@@ -76,7 +76,7 @@ export function DepositForm({
           <Label>Member</Label>
           <Select
             value={memberId || ''}
-            onValueChange={(v) => form.setValue('member_id', v)}
+            onValueChange={(v) => form.setValue('member_id', v ?? undefined)}
           >
             <SelectTrigger>
               <SelectValue placeholder="Select member" />

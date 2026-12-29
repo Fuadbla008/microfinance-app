@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { Bell } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import {
@@ -20,6 +20,7 @@ import {
 import type { Notification } from '@/lib/notices/queries'
 
 export function NotificationBell() {
+  const router = useRouter()
   const [notifications, setNotifications] = useState<Notification[]>([])
   const [open, setOpen] = useState(false)
 
@@ -49,6 +50,9 @@ export function NotificationBell() {
       )
     }
     setOpen(false)
+    if (n.ref_table === 'notices' && n.ref_id) {
+      router.push(`/notices/${n.ref_id}`)
+    }
   }
 
   const handleMarkAll = async () => {
@@ -70,15 +74,16 @@ export function NotificationBell() {
 
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
-      <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="icon" className="relative">
-          <Bell className="h-4 w-4" />
-          {unread > 0 && (
-            <span className="absolute -top-1 -right-1 h-4 min-w-[16px] px-1 rounded-full bg-destructive text-destructive-foreground text-[10px] font-bold flex items-center justify-center">
-              {unread > 9 ? '9+' : unread}
-            </span>
-          )}
-        </Button>
+      <DropdownMenuTrigger
+        className="relative inline-flex h-9 w-9 items-center justify-center rounded-md border border-input bg-background text-sm font-medium ring-offset-background transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50"
+        aria-label="Notifications"
+      >
+        <Bell className="h-4 w-4" />
+        {unread > 0 && (
+          <span className="absolute -top-1 -right-1 h-4 min-w-[16px] px-1 rounded-full bg-destructive text-destructive-foreground text-[10px] font-bold flex items-center justify-center">
+            {unread > 9 ? '9+' : unread}
+          </span>
+        )}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-80">
         <div className="flex items-center justify-between px-2 py-1.5">
@@ -101,53 +106,27 @@ export function NotificationBell() {
           </div>
         ) : (
           <div className="max-h-96 overflow-y-auto">
-            {notifications.map((n) => {
-              const refLink =
-                n.ref_table === 'notices' && n.ref_id
-                  ? `/notices/${n.ref_id}`
-                  : null
-              return refLink ? (
-                <DropdownMenuItem
-                  key={n.id}
-                  asChild
-                  onSelect={() => handleClickNotification(n)}
-                >
-                  <Link
-                    href={refLink}
-                    className={`flex flex-col items-start gap-0.5 cursor-pointer ${
-                      !n.is_read ? 'bg-muted/40' : ''
-                    }`}
-                  >
-                    <span className="text-sm font-medium leading-tight">
-                      {n.title}
-                    </span>
-                    {n.body && (
-                      <span className="text-xs text-muted-foreground line-clamp-2">
-                        {n.body}
-                      </span>
-                    )}
-                    <span className="text-[10px] text-muted-foreground mt-0.5">
-                      {formatTime(n.created_at)}
-                    </span>
-                  </Link>
-                </DropdownMenuItem>
-              ) : (
-                <DropdownMenuItem
-                  key={n.id}
-                  onSelect={() => handleClickNotification(n)}
-                  className={!n.is_read ? 'bg-muted/40' : ''}
-                >
-                  <div className="flex flex-col items-start gap-0.5">
-                    <span className="text-sm font-medium leading-tight">
-                      {n.title}
-                    </span>
-                    <span className="text-[10px] text-muted-foreground">
-                      {formatTime(n.created_at)}
-                    </span>
-                  </div>
-                </DropdownMenuItem>
-              )
-            })}
+            {notifications.map((n) => (
+              <DropdownMenuItem
+                key={n.id}
+                onSelect={() => handleClickNotification(n)}
+                className={`flex flex-col items-start gap-0.5 cursor-pointer ${
+                  !n.is_read ? 'bg-muted/40' : ''
+                }`}
+              >
+                <span className="text-sm font-medium leading-tight">
+                  {n.title}
+                </span>
+                {n.body && (
+                  <span className="text-xs text-muted-foreground line-clamp-2">
+                    {n.body}
+                  </span>
+                )}
+                <span className="text-[10px] text-muted-foreground mt-0.5">
+                  {formatTime(n.created_at)}
+                </span>
+              </DropdownMenuItem>
+            ))}
           </div>
         )}
       </DropdownMenuContent>
