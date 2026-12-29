@@ -55,6 +55,9 @@ export function SidebarNav({
           <NavLink href="/reports" active={pathname.startsWith('/reports')} onNavigate={onNavigate}>
             Reports
           </NavLink>
+          <NavLink href="/audit-log" active={pathname.startsWith('/audit-log')} onNavigate={onNavigate}>
+            Audit Log
+          </NavLink>
         </>
       )}
 

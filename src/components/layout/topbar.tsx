@@ -5,6 +5,7 @@ import { Menu } from 'lucide-react'
 import { signOutAction } from '@/lib/auth/actions'
 import { Button } from '@/components/ui/button'
 import { MobileNav } from './mobile-nav'
+import { NotificationBell } from '@/components/notifications/notification-bell'
 import type { Profile } from '@/lib/auth/guards'
 
 export function Topbar({ profile }: { profile: Profile }) {
@@ -30,11 +31,14 @@ export function Topbar({ profile }: { profile: Profile }) {
         </div>
       </div>
 
-      <form action={signOutAction}>
-        <Button type="submit" variant="outline" size="sm">
-          Sign out
-        </Button>
-      </form>
+      <div className="flex items-center gap-2">
+        <NotificationBell />
+        <form action={signOutAction}>
+          <Button type="submit" variant="outline" size="sm">
+            Sign out
+          </Button>
+        </form>
+      </div>
 
       <MobileNav profile={profile} open={open} onOpenChange={setOpen} />
     </header>
