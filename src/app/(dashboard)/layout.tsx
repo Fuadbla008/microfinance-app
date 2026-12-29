@@ -3,6 +3,10 @@ import { Sidebar } from '@/components/layout/sidebar'
 import { Topbar } from '@/components/layout/topbar'
 import { Toaster } from 'sonner'
 
+// Auth is read per-request (cookies) in this layout, so dashboard routes
+// cannot produce a static shell. Allow blocking navigation here.
+export const instant = false
+
 export default async function DashboardLayout({
   children,
 }: {
