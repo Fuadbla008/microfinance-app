@@ -1,13 +1,20 @@
 import { requireSuperAdmin } from '@/lib/auth/guards'
-import { PlaceholderPage } from '@/components/shared/placeholder-page'
+import { getSettings } from '@/lib/settings/queries'
+import { SettingsForm } from '@/components/settings/settings-form'
 
 export default async function SettingsPage() {
   await requireSuperAdmin()
+  const settings = await getSettings()
+
   return (
-    <PlaceholderPage
-      title="Settings"
-      description="Somity settings — interest rate, EMI day, advance percentage"
-      step="Step 11"
-    />
+    <div className="max-w-3xl space-y-6">
+      <div>
+        <h1 className="text-3xl font-bold">Settings</h1>
+        <p className="text-muted-foreground">
+          Configure somity-wide defaults
+        </p>
+      </div>
+      <SettingsForm settings={settings} />
+    </div>
   )
 }

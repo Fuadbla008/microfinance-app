@@ -117,7 +117,7 @@ export async function getProfitDetail(
 
   if (error || !entryRow) return null
 
-  const [{ data: distributionRows }, { data: author }, callerProfile] =
+  const [{ data: distributionRows }, { data: author }, { data: callerProfile }] =
     await Promise.all([
       supabase
         .from('profit_distributions')
