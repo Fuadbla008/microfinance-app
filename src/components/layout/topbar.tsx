@@ -32,7 +32,7 @@ export function Topbar({ profile }: { profile: Profile }) {
       </div>
 
       <div className="flex items-center gap-2">
-        <NotificationBell />
+        <NotificationBell profile={profile} />
         <form action={signOutAction}>
           <Button type="submit" variant="outline" size="sm">
             Sign out

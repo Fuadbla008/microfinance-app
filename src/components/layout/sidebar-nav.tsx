@@ -24,10 +24,6 @@ export function SidebarNav({
       <NavLink href="/deposits" active={pathname.startsWith('/deposits')} onNavigate={onNavigate}>
         Deposits
       </NavLink>
-
-      <NavLink href="/my-profits" active={pathname.startsWith('/my-profits')} onNavigate={onNavigate}>
-        My Profit
-      </NavLink>
       <NavLink href="/loans" active={pathname.startsWith('/loans')} onNavigate={onNavigate}>
         Loans
       </NavLink>
@@ -39,6 +35,12 @@ export function SidebarNav({
       </NavLink>
       <NavLink href="/notices" active={pathname.startsWith('/notices')} onNavigate={onNavigate}>
         Notices
+      </NavLink>
+      <NavLink href="/my-profits" active={pathname.startsWith('/my-profits')} onNavigate={onNavigate}>
+        My Profit
+      </NavLink>
+      <NavLink href="/notifications" active={pathname.startsWith('/notifications')} onNavigate={onNavigate}>
+        Notifications
       </NavLink>
 
       {isAdmin && (
@@ -61,6 +63,9 @@ export function SidebarNav({
           </NavLink>
           <NavLink href="/audit-log" active={pathname.startsWith('/audit-log')} onNavigate={onNavigate}>
             Audit Log
+          </NavLink>
+          <NavLink href="/sms-log" active={pathname.startsWith('/sms-log')} onNavigate={onNavigate}>
+            SMS Log
           </NavLink>
         </>
       )}
@@ -110,8 +115,9 @@ function NavLink({
     <Link
       href={href}
       onClick={onNavigate}
-      className={`block px-3 py-2 rounded-md text-sm transition-colors ${active ? 'bg-muted font-medium' : 'hover:bg-muted/50'
-        }`}
+      className={`block px-3 py-2 rounded-md text-sm transition-colors ${
+        active ? 'bg-muted font-medium' : 'hover:bg-muted/50'
+      }`}
     >
       {children}
     </Link>

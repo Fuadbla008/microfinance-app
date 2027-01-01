@@ -7,7 +7,8 @@ import { createClient } from '@/lib/supabase/client'
 import {
   markAllNotificationsReadAction,
   markNotificationReadAction,
-} from '@/lib/notices/actions'
+} from '@/lib/notifications/actions'
+import { buildNotificationHref } from '@/lib/notifications/queries'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -17,9 +18,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import type { Notification } from '@/lib/notices/queries'
+import type { Notification } from '@/lib/notifications/queries'
+import type { Profile } from '@/lib/auth/guards'
 
-export function NotificationBell() {
+export function NotificationBell({ profile }: { profile: Profile }) {
   const router = useRouter()
   const [notifications, setNotifications] = useState<Notification[]>([])
   const [open, setOpen] = useState(false)
@@ -50,8 +52,9 @@ export function NotificationBell() {
       )
     }
     setOpen(false)
-    if (n.ref_table === 'notices' && n.ref_id) {
-      router.push(`/notices/${n.ref_id}`)
+    const href = buildNotificationHref(n, profile.role)
+    if (href) {
+      router.push(href)
     }
   }
 
@@ -129,6 +132,16 @@ export function NotificationBell() {
             ))}
           </div>
         )}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          onSelect={() => {
+            setOpen(false)
+            router.push('/notifications')
+          }}
+          className="justify-center cursor-pointer text-sm font-medium"
+        >
+          View all notifications
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   )
