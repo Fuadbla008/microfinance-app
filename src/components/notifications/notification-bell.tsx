@@ -3,11 +3,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Bell } from 'lucide-react'
-import { createClient } from '@/lib/supabase/client'
 import {
   markAllNotificationsReadAction,
   markNotificationReadAction,
 } from '@/lib/notifications/actions'
+import { getNotificationsClient } from '@/lib/notifications/queries.client'
 import { buildNotificationHref } from '@/lib/notifications/queries'
 import { Button } from '@/components/ui/button'
 import {
@@ -27,19 +27,23 @@ export function NotificationBell({ profile }: { profile: Profile }) {
   const [open, setOpen] = useState(false)
 
   const fetchNotifications = useCallback(async () => {
-    const supabase = createClient()
-    const { data } = await supabase
-      .from('notifications')
-      .select('*')
-      .order('created_at', { ascending: false })
-      .limit(10)
-    if (data) setNotifications(data as Notification[])
+    try {
+      const data = await getNotificationsClient()
+      setNotifications(data.slice(0, 10))
+    } catch {
+      // Keep the last known notifications if polling fails
+    }
   }, [])
 
   useEffect(() => {
-    fetchNotifications()
+    const initial = setTimeout(() => {
+      void fetchNotifications()
+    }, 0)
     const id = setInterval(fetchNotifications, 30000)
-    return () => clearInterval(id)
+    return () => {
+      clearTimeout(initial)
+      clearInterval(id)
+    }
   }, [fetchNotifications])
 
   const unread = notifications.filter((n) => !n.is_read).length

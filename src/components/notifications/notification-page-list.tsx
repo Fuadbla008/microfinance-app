@@ -1,226 +1,152 @@
+// src/components/notifications/notification-page-list.tsx
 'use client'
 
 import { useState, useTransition } from 'react'
-import { useRouter } from 'next/navigation'
-import Link from 'next/link'
-import { toast } from 'sonner'
-import { Badge } from '@/components/ui/badge'
-import { Button, buttonVariants } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
-import {
-  markAllNotificationsReadAction,
-  markNotificationReadAction,
-} from '@/lib/notifications/actions'
-import {
-  buildNotificationHref,
-  type Notification,
-} from '@/lib/notifications/queries'
-import type { Profile } from '@/lib/auth/guards'
+import { getNotificationsClient } from '@/lib/notifications/queries.client'
+import { markNotificationReadAction } from '@/lib/notifications/actions'
+import type { Notification } from '@/lib/notifications/types'
 
-export function NotificationPageList({
-  notifications,
-  role,
-  currentPage,
-  totalPages,
-  total,
-  onlyUnread,
-}: {
-  notifications: Notification[]
-  role: Profile['role']
-  currentPage: number
-  totalPages: number
-  total: number
-  onlyUnread: boolean
-}) {
-  const router = useRouter()
-  const [items, setItems] = useState<Notification[]>(notifications)
+interface Props {
+  initialNotifications: Notification[]
+}
+
+export function NotificationPageList({ initialNotifications }: Props) {
+  const [notifications, setNotifications] = useState<Notification[]>(initialNotifications)
   const [isPending, startTransition] = useTransition()
+  const [error, setError] = useState<string | null>(null)
 
-  const unreadCount = items.filter((n) => !n.is_read).length
+  const unreadCount = notifications.filter((n) => !n.is_read).length
 
-  const handleClick = async (n: Notification) => {
-    if (!n.is_read) {
-      await markNotificationReadAction(n.id)
-      setItems((prev) =>
-        prev.map((x) => (x.id === n.id ? { ...x, is_read: true } : x))
-      )
-    }
-    const href = buildNotificationHref(n, role)
-    if (href) {
-      router.push(href)
-    }
-  }
-
-  const handleMarkAll = () => {
+  function handleRefresh() {
+    setError(null)
     startTransition(async () => {
-      const result = await markAllNotificationsReadAction()
-      if (result?.error) {
-        toast.error(result.error)
-      } else {
-        setItems((prev) => prev.map((x) => ({ ...x, is_read: true })))
-        toast.success('All notifications marked as read')
+      try {
+        const fresh = await getNotificationsClient()
+        setNotifications(fresh)
+      } catch (err) {
+        console.error('Refresh failed:', err)
+        setError(err instanceof Error ? err.message : 'Refresh failed')
       }
     })
   }
 
-  const buildPageUrl = (p: number) => {
-    const params = new URLSearchParams()
-    if (p > 1) params.set('page', String(p))
-    if (onlyUnread) params.set('only_unread', '1')
-    const q = params.toString()
-    return q ? `/notifications?${q}` : '/notifications'
-  }
-
-  const buildFilterUrl = (unread: boolean) => {
-    const params = new URLSearchParams()
-    if (unread) params.set('only_unread', '1')
-    const q = params.toString()
-    return q ? `/notifications?${q}` : '/notifications'
-  }
-
-  const formatDateTime = (s: string) =>
-    new Date(s).toLocaleString('en-GB', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    })
-
-  const typeVariant = (
-    t: string | null
-  ): 'default' | 'secondary' | 'destructive' | 'outline' => {
-    if (!t) return 'outline'
-    if (t.includes('reject')) return 'destructive'
-    if (
-      t.includes('approve') ||
-      t.includes('disburse') ||
-      t.includes('distribution')
+  function handleMarkAsRead(id: string) {
+    // optimistic UI update
+    setNotifications((prev) =>
+      prev.map((n) => (n.id === id ? { ...n, is_read: true } : n))
     )
-      return 'default'
-    return 'secondary'
+    startTransition(async () => {
+      const result = await markNotificationReadAction(id)
+      if (result?.error) {
+        setError(result.error)
+        setNotifications((prev) =>
+          prev.map((n) => (n.id === id ? { ...n, is_read: false } : n))
+        )
+      }
+    })
+  }
+
+  if (notifications.length === 0) {
+    return (
+      <div className="rounded-md border border-dashed border-gray-300 p-8 text-center text-gray-500">
+        <p className="text-sm">No notifications yet.</p>
+        <button
+          onClick={handleRefresh}
+          disabled={isPending}
+          className="mt-4 rounded-md border px-3 py-1.5 text-sm hover:bg-gray-50 disabled:opacity-50"
+        >
+          {isPending ? 'Loading…' : 'Refresh'}
+        </button>
+      </div>
+    )
   }
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-4 flex-wrap">
-        <div className="flex gap-2">
-          <Link
-            href={buildFilterUrl(false)}
-            className={cn(
-              buttonVariants({
-                variant: onlyUnread ? 'outline' : 'default',
-                size: 'sm',
-              })
-            )}
-          >
-            All ({total})
-          </Link>
-          <Link
-            href={buildFilterUrl(true)}
-            className={cn(
-              buttonVariants({
-                variant: onlyUnread ? 'default' : 'outline',
-                size: 'sm',
-              })
-            )}
-          >
-            Unread
-          </Link>
-        </div>
-        {unreadCount > 0 && (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleMarkAll}
-            disabled={isPending}
-          >
-            {isPending ? 'Marking...' : 'Mark all read'}
-          </Button>
-        )}
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <p className="text-sm text-gray-600">
+          {unreadCount > 0 ? (
+            <>
+              <span className="font-medium text-gray-900">{unreadCount}</span> unread
+            </>
+          ) : (
+            'All caught up'
+          )}
+        </p>
+        <button
+          onClick={handleRefresh}
+          disabled={isPending}
+          className="rounded-md border px-3 py-1.5 text-sm hover:bg-gray-50 disabled:opacity-50"
+        >
+          {isPending ? 'Loading…' : 'Refresh'}
+        </button>
       </div>
 
-      {items.length === 0 ? (
-        <div className="border-2 border-dashed rounded-lg p-12 text-center">
-          <p className="text-muted-foreground">
-            {onlyUnread ? 'No unread notifications' : 'No notifications yet'}
-          </p>
-        </div>
-      ) : (
-        <div className="space-y-2">
-          {items.map((n) => {
-            const href = buildNotificationHref(n, role)
-            const clickable = href !== null || !n.is_read
-            return (
-              <button
-                type="button"
-                key={n.id}
-                disabled={!clickable}
-                onClick={() => clickable && handleClick(n)}
-                className={cn(
-                  'w-full text-left p-4 border rounded-lg transition-colors flex items-start gap-3',
-                  clickable && 'hover:bg-muted/50 cursor-pointer',
-                  !n.is_read && 'bg-primary/5 border-primary/20'
-                )}
-              >
-                <div className="flex-1 min-w-0 space-y-1">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <Badge
-                      variant={typeVariant(n.type)}
-                      className="text-xs capitalize"
-                    >
-                      {(n.type || 'info').replace('_', ' ')}
-                    </Badge>
-                    {!n.is_read && (
-                      <Badge variant="secondary" className="text-xs">
-                        New
-                      </Badge>
-                    )}
-                  </div>
-                  <p className="font-medium">{n.title}</p>
-                  {n.body && (
-                    <p className="text-sm text-muted-foreground">{n.body}</p>
-                  )}
-                  <p className="text-xs text-muted-foreground">
-                    {formatDateTime(n.created_at)}
-                  </p>
-                </div>
-                {!n.is_read && (
-                  <span className="h-2.5 w-2.5 rounded-full bg-primary mt-1.5 flex-shrink-0" />
-                )}
-              </button>
-            )
-          })}
+      {/* Error banner */}
+      {error && (
+        <div className="rounded-md bg-red-50 border border-red-200 p-3 text-sm text-red-700">
+          {error}
         </div>
       )}
 
-      {totalPages > 1 && (
-        <div className="flex items-center justify-between">
-          <p className="text-sm text-muted-foreground">
-            Page {currentPage} of {totalPages}
-          </p>
-          <div className="flex gap-2">
-            <Link
-              href={buildPageUrl(currentPage - 1)}
-              className={cn(
-                buttonVariants({ variant: 'outline', size: 'sm' }),
-                currentPage <= 1 && 'pointer-events-none opacity-50'
+      {/* List */}
+      <ul className="divide-y divide-gray-200 rounded-lg border border-gray-200 bg-white">
+        {notifications.map((n) => (
+          <li
+            key={n.id}
+            className={`flex items-start gap-3 p-4 ${
+              n.is_read ? 'opacity-70' : 'bg-blue-50/40'
+            }`}
+          >
+            {/* Unread dot */}
+            <span
+              className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${
+                n.is_read ? 'bg-transparent' : 'bg-blue-500'
+              }`}
+              aria-hidden="true"
+            />
+
+            <div className="min-w-0 flex-1">
+              <p className={`text-sm ${n.is_read ? 'font-normal' : 'font-semibold'}`}>
+                {n.title}
+              </p>
+              {n.body && (
+                <p className="mt-0.5 text-sm text-gray-600">{n.body}</p>
               )}
-            >
-              Previous
-            </Link>
-            <Link
-              href={buildPageUrl(currentPage + 1)}
-              className={cn(
-                buttonVariants({ variant: 'outline', size: 'sm' }),
-                currentPage >= totalPages && 'pointer-events-none opacity-50'
-              )}
-            >
-              Next
-            </Link>
-          </div>
-        </div>
-      )}
+              <p className="mt-1 text-xs text-gray-400">
+                {formatRelativeTime(n.created_at)}
+              </p>
+            </div>
+
+            {!n.is_read && (
+              <button
+                onClick={() => handleMarkAsRead(n.id)}
+                className="shrink-0 rounded-md border px-2.5 py-1 text-xs text-gray-600 hover:bg-gray-50"
+              >
+                Mark read
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
     </div>
   )
+}
+
+// ছোট helper — আপনার utils-এ থাকলে সেখান থেকে ইমপোর্ট করুন
+function formatRelativeTime(iso: string): string {
+  const then = new Date(iso).getTime()
+  const now = Date.now()
+  const diffSec = Math.round((now - then) / 1000)
+
+  if (diffSec < 60) return 'just now'
+  const diffMin = Math.round(diffSec / 60)
+  if (diffMin < 60) return `${diffMin}m ago`
+  const diffHr = Math.round(diffMin / 60)
+  if (diffHr < 24) return `${diffHr}h ago`
+  const diffDay = Math.round(diffHr / 24)
+  if (diffDay < 7) return `${diffDay}d ago`
+
+  return new Date(iso).toLocaleDateString()
 }

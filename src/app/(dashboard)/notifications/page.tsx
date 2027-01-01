@@ -1,44 +1,48 @@
-import { requireAuth } from '@/lib/auth/guards'
-import { listNotificationsPaginated } from '@/lib/notifications/queries'
+// src/app/(dashboard)/notifications/page.tsx
+import { Suspense } from 'react'
+import { io } from 'next/cache'
+import { getNotifications } from '@/lib/notifications/queries.server'
 import { NotificationPageList } from '@/components/notifications/notification-page-list'
+import type { Notification } from '@/lib/notifications/types'
 
-export default async function NotificationsPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ page?: string; only_unread?: string }>
-}) {
-  const profile = await requireAuth()
-  const sp = await searchParams
-  const page = Math.max(1, parseInt(sp.page || '1', 10) || 1)
-  const onlyUnread = sp.only_unread === '1'
-  const limit = 20
-  const offset = (page - 1) * limit
+async function NotificationsContent() {
+  let notifications: Notification[] = []
+  let errorMessage: string | null = null
 
-  const { notifications, total } = await listNotificationsPaginated(
-    profile.id,
-    { limit, offset, onlyUnread }
-  )
+  // Let React handle io()'s prerender suspension; only catch real data errors.
+  await io()
 
-  const totalPages = Math.max(1, Math.ceil(total / limit))
+  try {
+    notifications = await getNotifications()
+  } catch (err) {
+    console.error('Failed to load notifications:', err)
+    errorMessage = err instanceof Error ? err.message : 'Unknown error'
+  }
 
-  return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold">Notifications</h1>
-        <p className="text-muted-foreground">
-          All your notifications from the somity
-        </p>
+  if (errorMessage) {
+    return (
+      <div className="rounded-md bg-red-50 border border-red-200 p-4 text-red-700">
+        Could not load notifications: {errorMessage}
       </div>
+    )
+  }
 
-      <NotificationPageList
-        key={`p-${page}-u-${onlyUnread ? '1' : '0'}`}
-        notifications={notifications}
-        role={profile.role}
-        currentPage={page}
-        totalPages={totalPages}
-        total={total}
-        onlyUnread={onlyUnread}
-      />
+  return <NotificationPageList initialNotifications={notifications} />
+}
+
+export default function NotificationsPage() {
+  return (
+    <div className="p-6">
+      <h1 className="text-xl font-semibold mb-4">Notifications</h1>
+      <Suspense
+        fallback={
+          <div className="text-sm text-muted-foreground">
+            Loading notifications…
+          </div>
+        }
+      >
+        <NotificationsContent />
+      </Suspense>
     </div>
   )
 }
